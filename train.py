@@ -1,5 +1,4 @@
 import argparse
-import math
 import os
 import sys
 import torch
@@ -68,7 +67,7 @@ def mixup_criterion(criterion, pred, y_a, y_b, lam):
     return lam * criterion(pred, y_a) + (1 - lam) * criterion(pred, y_b)
 
 
-def train_epoch(model, loader, optimizer, criterion, device):
+def train_epoch(model, loader, optimizer, criterion, device, scheduler=None):
     model.train()
     running_loss = 0.0
     correct = 0
@@ -81,6 +80,8 @@ def train_epoch(model, loader, optimizer, criterion, device):
         loss = mixup_criterion(criterion, output, targets_a, targets_b, lam)
         loss.backward()
         optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
 
         running_loss += loss.item() * data.size(0)
         # For mixup, we compute accuracy using the original target for logging
@@ -130,32 +131,34 @@ def main():
     os.makedirs(args.checkpoint_dir, exist_ok=True)
     os.makedirs('logs', exist_ok=True)
 
-    # Data loaders
+    # Data loaders — compute steps_per_epoch for OneCycleLR
     train_loader, val_loader = get_data_loaders(args.data_path)
+    steps_per_epoch = len(train_loader)
+    total_steps = steps_per_epoch * args.epochs
 
     # Model, optimizer, criterion
     model = FashionMNISTClassifier().to(device)
     optimizer = optim.SGD(model.parameters(), lr=0.01, momentum=0.9,
                           weight_decay=1e-4, nesterov=True)
-    WARMUP_EPOCHS = 5
 
-    def warmup_cosine_lr(epoch):
-        if epoch < WARMUP_EPOCHS:
-            return epoch / WARMUP_EPOCHS  # linear ramp 0 → 1
-        else:
-            progress = (epoch - WARMUP_EPOCHS) / (args.epochs - WARMUP_EPOCHS)
-            return 0.5 * (1.0 + math.cos(math.pi * progress))  # cosine decay
-
-    scheduler = optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=warmup_cosine_lr)
+    scheduler = optim.lr_scheduler.OneCycleLR(
+        optimizer,
+        max_lr=0.02,
+        total_steps=total_steps,
+        pct_start=0.3,
+        anneal_strategy='cos',
+        div_factor=25.0,
+        final_div_factor=100.0,
+        three_phase=False
+    )
     criterion = nn.CrossEntropyLoss()
 
     best_val_acc = 0.0
     log_file = 'logs/training.log'
 
     for epoch in range(1, args.epochs + 1):
-        train_loss, train_acc = train_epoch(model, train_loader, optimizer, criterion, device)
+        train_loss, train_acc = train_epoch(model, train_loader, optimizer, criterion, device, scheduler=scheduler)
         val_loss, val_acc = validate(model, val_loader, criterion, device)
-        scheduler.step()
 
         line = (f"Epoch {epoch:03d}/{args.epochs:03d} | "
                 f"Train Loss: {train_loss:.4f} | Train Acc: {train_acc:.4f} | "

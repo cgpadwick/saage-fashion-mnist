@@ -103,3 +103,9 @@ In model.py, replace MaxPool2d (discards 75% of spatial info) with AdaptiveAvgPo
 - changed: model.py, train.py
 
 Replace input-level Mixup with Manifold Mixup in `train.py` — blend 256-channel feature maps (7×7) instead of pixels, keeping clean images for the conv backbone. Add `forward_features` and `forward_classifier` to `model.py`. The hypothesis: feature mixing regularizes decision boundaries without input corruption, breaking the 93.9% plateau for ~0.3–0.8% gain.
+
+## Experiment 21 — KEPT ✅ (candidate=0.9397, best=0.9397)
+- changed: train.py
+- commit: c514819d
+
+In `train.py`, add a 5-epoch linear warmup (0→0.01 LR) before the existing cosine annealing schedule, using a LambdaLR wrapper. The hypothesis is that the abrupt full-LR start destabilizes early training and has kept accuracy stuck at 93.9% — warmup is a standard ResNet practice that lets the model settle into a good basin before high-LR updates, with zero extra training budget.
