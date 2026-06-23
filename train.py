@@ -1,4 +1,5 @@
 import argparse
+import math
 import os
 import sys
 import torch
@@ -136,7 +137,16 @@ def main():
     model = FashionMNISTClassifier().to(device)
     optimizer = optim.SGD(model.parameters(), lr=0.01, momentum=0.9,
                           weight_decay=1e-4, nesterov=True)
-    scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+    WARMUP_EPOCHS = 5
+
+    def warmup_cosine_lr(epoch):
+        if epoch < WARMUP_EPOCHS:
+            return epoch / WARMUP_EPOCHS  # linear ramp 0 → 1
+        else:
+            progress = (epoch - WARMUP_EPOCHS) / (args.epochs - WARMUP_EPOCHS)
+            return 0.5 * (1.0 + math.cos(math.pi * progress))  # cosine decay
+
+    scheduler = optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=warmup_cosine_lr)
     criterion = nn.CrossEntropyLoss()
 
     best_val_acc = 0.0

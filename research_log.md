@@ -52,3 +52,54 @@ Add Mixup data augmentation (α=0.2) to train.py, blending pairs of images and t
 - changed: train.py
 
 Replace Mixup with CutMix data augmentation in train.py. CutMix swaps rectangular patches between images instead of globally blending them, preserving fine-grained clothing details (collars, sleeves, sole contours) on Fashion-MNIST that Mixup's blurring destroys. The hypothesis is this spatial structure preservation yields better accuracy than Mixup's marginal gain.
+
+## Experiment 11 — KEPT ✅ (candidate=0.9390, best=0.9390)
+- changed: model.py
+- commit: 34ba0d6e
+
+Replaces the three plain Conv-BN-ReLU-MaxPool blocks in model.py with pre-activation Basic Residual Blocks (two convs per block plus skip connections), increasing effective depth to ~6 conv layers with channel widths 64→128→256. The hypothesis is that residual connections will break the ~93.5% accuracy plateau by improving gradient flow and letting the network learn residual functions, a paradigm proven to reach 94-95% on Fashion-MNIST.
+
+## Experiment 12 — reverted ❌ (candidate=0.9353, best=0.9390)
+- changed: model.py
+
+Adds a Squeeze-and-Excitation (SE) channel-attention block inside each PreActBlock in model.py, applying learned feature recalibration after the residual addition. This aims to boost representation quality by emphasizing discriminative channels (e.g., collar shapes, sole contours) while suppressing noise, with negligible parameter overhead (~10K extra). The hypothesis is that SE is orthogonal to Mixup and helps on small datasets where channel recalibration matters most.
+
+## Experiment 13 — reverted ❌ (candidate=0.9380, best=0.9390)
+- changed: model.py
+
+Adds a DropPath (Stochastic Depth) module to model.py, applying linearly decaying drop probabilities (0.0, 0.15, 0.3) across the three PreActBlocks to randomly drop entire residual branches during training. This regularizes the network depth-wise, complementing existing Mixup and Dropout regularization, with the goal of breaking through the 93.9% plateau by a similar margin as the known ResNet-110 CIFAR-10 gain (~1.2%).
+
+## Experiment 14 — reverted ❌ (candidate=0.6974, best=0.9390)
+- changed: train.py
+
+Add an Exponential Moving Average (EMA) of model weights in train.py — after each optimizer step, an EMA copy is updated with decay=0.999 and used for validation and saving. The hypothesis is that EMA smooths training as an implicit ensemble, boosting generalization orthogonally to prior interventions and breaking the 93.9% plateau.
+
+## Experiment 15 — reverted ❌ (candidate=0.9387, best=0.9390)
+- changed: model.py
+
+Scale convolutional channel width by 1.5× (64→96, 128→192, 256→384) in model.py to give the residual network more representational capacity per spatial location for distinguishing visually similar Fashion-MNIST classes. The FC bottleneck stays at 256 hidden units to control classifier overfitting. This extends the successful trajectory of Experiment 7 (which gained +0.35% from a similar width increase), aiming to push further toward 95%.
+
+## Experiment 16 — reverted ❌ (candidate=0.9374, best=0.9390)
+- changed: model.py
+
+Add a 4th PreActBlock at 256 channels in model.py (deepening from ~6 to ~8 conv layers) to test whether the model's accuracy plateau stems from insufficient hierarchical depth for distinguishing visually similar Fashion-MNIST classes. The extra block adds ~295K params (~1.2M→1.5M) while keeping the FC head and all existing regularizers unchanged, aiming for +0.4–0.8% toward the 94.5–95% target.
+
+## Experiment 17 — reverted ❌ (candidate=0.9383, best=0.9390)
+- changed: train.py
+
+Stochastic Weight Averaging (SWA) is added to train.py — after 75% of epochs, a running average of the model's state_dict is maintained, then batch-norm statistics are updated before checkpointing. This tests whether averaging SGD trajectories finds flatter minima and pushes past the ~93.9% test accuracy plateau, since recent capacity increases have all failed.
+
+## Experiment 18 — reverted ❌ (candidate=0.9369, best=0.9390)
+- changed: model.py
+
+Replace all `F.relu` calls with `F.gelu` in `model.py` (PreActBlock + FashionMNISTClassifier). Since train loss exceeds val loss (0.29 > 0.19), the model is underfitting despite Mixup, suggesting a representation bottleneck rather than a regularization one. GELU's smooth, non-monotonic activation preserves gradient flow for negative values, which should help the pre-activation blocks learn finer decision boundaries for visually similar Fashion-MNIST classes. Expected gain: 0.2–0.5% (toward 94.2–94.5%).
+
+## Experiment 19 — reverted ❌ (candidate=0.9328, best=0.9390)
+- changed: model.py
+
+In model.py, replace MaxPool2d (discards 75% of spatial info) with AdaptiveAvgPool2d((1,1)) and slim the FC head from 590K params (2304→256→10) to 33K params (256→128→10). The hypothesis is that the bloated classifier memorizes noise while MaxPool destroys fine-grained patterns, so pooled features plus a tight bottleneck should force the backbone to learn genuinely discriminative representations and break the 93.9% plateau.
+
+## Experiment 20 — reverted ❌ (candidate=0.9363, best=0.9390)
+- changed: model.py, train.py
+
+Replace input-level Mixup with Manifold Mixup in `train.py` — blend 256-channel feature maps (7×7) instead of pixels, keeping clean images for the conv backbone. Add `forward_features` and `forward_classifier` to `model.py`. The hypothesis: feature mixing regularizes decision boundaries without input corruption, breaking the 93.9% plateau for ~0.3–0.8% gain.
