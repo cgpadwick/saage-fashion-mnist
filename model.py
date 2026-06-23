@@ -38,7 +38,8 @@ class FashionMNISTClassifier(nn.Module):
       - Initial projection: Conv1(1→64) + BN + ReLU  (28×28)
       - Block 1a: PreActBlock 64→64,  stride=1        (28×28)
       - Block 1b: PreActBlock 64→64,  stride=1        (28×28)
-      - Block 2: PreActBlock 64→128, stride=2         (14×14)
+      - Block 2a: PreActBlock 64→128, stride=2         (14×14)
+      - Block 2b: PreActBlock 128→128, stride=1         (14×14)
       - Block 3: PreActBlock 128→256, stride=2        (7×7)
       - MaxPool(2)                                     (3×3)
       - FC(256×3×3 → 256) → ReLU → Dropout(0.5) → FC(256 → 10)
@@ -51,9 +52,10 @@ class FashionMNISTClassifier(nn.Module):
         self.bn1 = nn.BatchNorm2d(64)
 
         # Residual blocks with downsampling via strided convolutions
-        self.layer1a = PreActBlock(64, 64, stride=1)  # 28×28 — first block
-        self.layer1b = PreActBlock(64, 64, stride=1)  # 28×28 — second block
-        self.layer2 = PreActBlock(64, 128, stride=2)  # 28→14
+        self.layer1a = PreActBlock(64, 64, stride=1)   # 28×28 — first block
+        self.layer1b = PreActBlock(64, 64, stride=1)   # 28×28 — second block
+        self.layer2a = PreActBlock(64, 128, stride=2)  # 28→14 (existing)
+        self.layer2b = PreActBlock(128, 128, stride=1) # 14×14 — second block (NEW)
         self.layer3 = PreActBlock(128, 256, stride=2)  # 14→7
 
         # Final max-pool to match FC head dimensions (7→3)
@@ -69,7 +71,8 @@ class FashionMNISTClassifier(nn.Module):
         x = F.relu(self.bn1(self.conv1(x)))  # (B, 64, 28, 28)
         x = self.layer1a(x)                   # (B, 64, 28, 28)
         x = self.layer1b(x)                   # (B, 64, 28, 28)
-        x = self.layer2(x)                    # (B, 128, 14, 14)
+        x = self.layer2a(x)                   # (B, 128, 14, 14)  — stride=2
+        x = self.layer2b(x)                   # (B, 128, 14, 14)  — identity block (NEW)
         x = self.layer3(x)                    # (B, 256, 7, 7)
         x = self.maxpool(x)                   # (B, 256, 3, 3)
         x = x.view(x.size(0), -1)             # (B, 2304)

@@ -126,3 +126,9 @@ Add a second PreActBlock at the 28×28/64-ch stage in model.py (layer1a+layer1b 
 - changed: train.py
 
 In `train.py`, replace plain `CrossEntropyLoss()` with label smoothing (α=0.1) to complement the existing Mixup. Mixup handles boundary ambiguity between similar classes while label smoothing suppresses overconfidence, together forming a synergistic soft-target regularization that aims to push accuracy from 94.09% toward the 94.4–94.7% range.
+
+## Experiment 25 — KEPT ✅ (candidate=0.9430, best=0.9430)
+- changed: train.py
+- commit: c7f34db8
+
+Increase weight_decay in train.py from 1e-4 to 5e-4 for the SGD optimizer. The current value was inherited from an old AdamW config and is effectively inactive at this learning rate; standard ResNet practice on small images uses 5e-4, which should add orthogonal parameter-space regularization to complement Mixup and push accuracy toward 95%.
