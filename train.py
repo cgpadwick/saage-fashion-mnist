@@ -50,6 +50,23 @@ def accuracy(output, target):
     return pred.eq(target).float().mean().item()
 
 
+def mixup_data(x, y, alpha=0.2, device=None):
+    """Blend two random samples and their labels (convex combination)."""
+    if alpha > 0:
+        lam = np.random.beta(alpha, alpha)
+    else:
+        lam = 1
+    batch_size = x.size(0)
+    index = torch.randperm(batch_size).to(device)
+    mixed_x = lam * x + (1 - lam) * x[index, :]
+    y_a, y_b = y, y[index]
+    return mixed_x, y_a, y_b, lam
+
+
+def mixup_criterion(criterion, pred, y_a, y_b, lam):
+    return lam * criterion(pred, y_a) + (1 - lam) * criterion(pred, y_b)
+
+
 def train_epoch(model, loader, optimizer, criterion, device):
     model.train()
     running_loss = 0.0
@@ -58,12 +75,14 @@ def train_epoch(model, loader, optimizer, criterion, device):
     for data, target in loader:
         data, target = data.to(device), target.to(device)
         optimizer.zero_grad()
+        data, targets_a, targets_b, lam = mixup_data(data, target, alpha=0.2, device=device)
         output = model(data)
-        loss = criterion(output, target)
+        loss = mixup_criterion(criterion, output, targets_a, targets_b, lam)
         loss.backward()
         optimizer.step()
 
         running_loss += loss.item() * data.size(0)
+        # For mixup, we compute accuracy using the original target for logging
         _, pred = output.max(1)
         correct += pred.eq(target).sum().item()
         total += data.size(0)

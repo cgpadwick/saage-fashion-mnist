@@ -30,3 +30,14 @@ In `train.py`, the training transform is changed from no augmentation to `Random
 - commit: ea5f2388
 
 Switch optimizer in train.py from AdamW (lr=0.001) to SGD with Nesterov momentum (lr=0.01, momentum=0.9, weight_decay unchanged). SGD is hypothesized to find flatter, more generalizable minima than Adam, improving validation accuracy ~1-2% without additional regularization on this overfitting Fashion-MNIST model.
+
+## Experiment 7 — KEPT ✅ (candidate=0.9346, best=0.9346)
+- changed: model.py
+- commit: 670757e4
+
+Widen convolutional channels in model.py from 32→64→128 to 64→128→256 and simplify the FC head from 3 layers to 2 (1152→256→128→10 becomes 2304→256→10), to give the conv features more discriminative capacity for Fashion-MNIST's diverse classes while controlling overfitting with a simpler head and existing regularizers.
+
+## Experiment 8 — reverted ❌ (candidate=0.9343, best=0.9346)
+- changed: train.py
+
+Adds Cutout augmentation (8×8 mask, p=0.5) to the training transform in train.py, masking random square patches with the normalized mean value. This occludes local regions without distorting global geometry, targeting the ~6% overfitting gap (99.4% train vs 93.5% val) where previous geometric augmentations failed on Fashion-MNIST.
