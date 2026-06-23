@@ -24,3 +24,9 @@ In `model.py`, the three-layer FC classifier head (1152→256→128→10, ~330K 
 - changed: train.py
 
 In `train.py`, the training transform is changed from no augmentation to `RandomCrop(28, padding=4)` (random translation ±4px via padding + cropping) before `ToTensor()`/`Normalize()`, while validation stays unchanged. This replaces the prior aggressive rotation+affine transform (Exp 1) which hurt accuracy (0.9087) by blurring fine-grained class boundaries on 28×28 Fashion-MNIST. Pure translation reduces overfitting (train 98.6% vs val 93.1%) without distorting discriminative features, following standard practice for >94% accuracy Fashion-MNIST benchmarks.
+
+## Experiment 6 — KEPT ✅ (candidate=0.9310, best=0.9310)
+- changed: train.py
+- commit: ea5f2388
+
+Switch optimizer in train.py from AdamW (lr=0.001) to SGD with Nesterov momentum (lr=0.01, momentum=0.9, weight_decay unchanged). SGD is hypothesized to find flatter, more generalizable minima than Adam, improving validation accuracy ~1-2% without additional regularization on this overfitting Fashion-MNIST model.
