@@ -139,7 +139,7 @@ def main():
     # Model, optimizer, criterion
     model = FashionMNISTClassifier().to(device)
     optimizer = optim.SGD(model.parameters(), lr=0.01, momentum=0.9,
-                          weight_decay=1e-4, nesterov=True)
+                          weight_decay=5e-4, nesterov=True)
 
     scheduler = optim.lr_scheduler.OneCycleLR(
         optimizer,

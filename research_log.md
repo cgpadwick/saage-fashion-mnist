@@ -115,3 +115,14 @@ In `train.py`, add a 5-epoch linear warmup (0→0.01 LR) before the existing cos
 - commit: 52b9db8a
 
 Replaced the 5-epoch warmup→cosine LR scheduler in `train.py` with OneCycleLR (max_lr=0.02, pct_start=0.3, div_factor=25, final_div_factor=100). OneCycleLR additionally schedules momentum inversely with LR (0.90→0.80 during warmup/rise, 0.80→0.95 during annealing), which is hypothesized to help escape poor local minima and converge to flatter minima, pushing accuracy from 0.9397 toward 0.944–0.948 on the same 15-epoch budget.
+
+## Experiment 23 — KEPT ✅ (candidate=0.9409, best=0.9409)
+- changed: model.py
+- commit: 51b3f830
+
+Add a second PreActBlock at the 28×28/64-ch stage in model.py (layer1a+layer1b instead of one layer1), giving two residual blocks at full resolution before downsampling. The hypothesis: earlier capacity additions failed because they targeted low-res stages (7×7) where spatial detail is already lost — Fashion-MNIST needs compositional depth at the highest resolution.
+
+## Experiment 24 — reverted ❌ (candidate=0.9390, best=0.9409)
+- changed: train.py
+
+In `train.py`, replace plain `CrossEntropyLoss()` with label smoothing (α=0.1) to complement the existing Mixup. Mixup handles boundary ambiguity between similar classes while label smoothing suppresses overconfidence, together forming a synergistic soft-target regularization that aims to push accuracy from 94.09% toward the 94.4–94.7% range.
