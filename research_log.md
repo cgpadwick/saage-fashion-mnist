@@ -3,3 +3,24 @@
 - changed: train.py
 
 Adds training-time data augmentation (random horizontal flip, ±10° rotation, affine shift) to `train.py`'s `get_data_loaders`, using an augmented transform for the train loader while keeping the validation loader unchanged. The goal is to bridge the ~2.3% gap to 95% by forcing the model to learn rotation- and flip-invariant features on Fashion-MNIST.
+
+## Experiment 2 — KEPT ✅ (candidate=0.9307, best=0.9307)
+- changed: train.py
+- commit: 1abc999e
+
+Replace the Adam optimizer (no weight decay) and StepLR scheduler (which never fires during training) in `train.py` with AdamW (weight_decay=1e-4) and CosineAnnealingLR to add missing L2 regularization and smoothly decay the learning rate, aiming to reduce overfitting (train 96.6% vs val 92.7%) and boost validation accuracy.
+
+## Experiment 3 — reverted ❌ (candidate=0.9289, best=0.9307)
+- changed: train.py
+
+Switches cross-entropy loss to label-smoothed cross-entropy (α=0.1) in `train.py` to combat the widening overfitting gap (train 98.6% vs val 93.1%). Soft targets should penalize overconfidence and force more generalizable representations, especially useful for Fashion-MNIST's visually ambiguous classes.
+
+## Experiment 4 — reverted ❌ (candidate=0.9285, best=0.9307)
+- changed: model.py
+
+In `model.py`, the three-layer FC classifier head (1152→256→128→10, ~330K params) is replaced with Global Average Pooling + a single linear layer (128→10, 1,290 params). This structural regularizer aims to close the widening train-val gap (98.6% vs 93.1%) by forcing the model to learn channel-wise feature detectors instead of position-specific memorization.
+
+## Experiment 5 — reverted ❌ (candidate=0.9216, best=0.9307)
+- changed: train.py
+
+In `train.py`, the training transform is changed from no augmentation to `RandomCrop(28, padding=4)` (random translation ±4px via padding + cropping) before `ToTensor()`/`Normalize()`, while validation stays unchanged. This replaces the prior aggressive rotation+affine transform (Exp 1) which hurt accuracy (0.9087) by blurring fine-grained class boundaries on 28×28 Fashion-MNIST. Pure translation reduces overfitting (train 98.6% vs val 93.1%) without distorting discriminative features, following standard practice for >94% accuracy Fashion-MNIST benchmarks.

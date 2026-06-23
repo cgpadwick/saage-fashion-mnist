@@ -115,7 +115,8 @@ def main():
 
     # Model, optimizer, criterion
     model = FashionMNISTClassifier().to(device)
-    optimizer = optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    optimizer = optim.SGD(model.parameters(), lr=0.01, momentum=0.9,
+                          weight_decay=1e-4, nesterov=True)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     criterion = nn.CrossEntropyLoss()
 
