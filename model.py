@@ -3,6 +3,24 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+class DropBlock(nn.Module):
+    """Structured spatial dropout: drop contiguous regions from feature maps."""
+    def __init__(self, block_size=3, drop_prob=0.15):
+        super().__init__()
+        self.block_size = block_size
+        self.drop_prob = drop_prob
+
+    def forward(self, x):
+        if not self.training or self.drop_prob == 0.:
+            return x
+        gamma = self.drop_prob / (self.block_size ** 2)
+        mask = torch.bernoulli(torch.full_like(x, gamma))
+        mask = F.max_pool2d(mask, kernel_size=self.block_size,
+                            stride=1, padding=self.block_size // 2)
+        mask = 1 - mask
+        return x * mask * (mask.numel() / mask.sum())
+
+
 class PreActBlock(nn.Module):
     """Pre-activation Basic Residual Block (BN->ReLU->Conv->BN->ReLU->Conv)."""
 
@@ -58,6 +76,8 @@ class FashionMNISTClassifier(nn.Module):
         self.layer2b = PreActBlock(128, 128, stride=1) # 14×14 — second block (NEW)
         self.layer3 = PreActBlock(128, 256, stride=2)  # 14→7
 
+        self.dropblock = DropBlock(block_size=3, drop_prob=0.15)
+
         # Final max-pool to match FC head dimensions (7→3)
         self.maxpool = nn.MaxPool2d(2)
 
@@ -74,6 +94,7 @@ class FashionMNISTClassifier(nn.Module):
         x = self.layer2a(x)                   # (B, 128, 14, 14)  — stride=2
         x = self.layer2b(x)                   # (B, 128, 14, 14)  — identity block (NEW)
         x = self.layer3(x)                    # (B, 256, 7, 7)
+        x = self.dropblock(x)                 # ← DropBlock spatial regularization
         x = self.maxpool(x)                   # (B, 256, 3, 3)
         x = x.view(x.size(0), -1)             # (B, 2304)
         x = F.relu(self.fc1(x))               # (B, 256)

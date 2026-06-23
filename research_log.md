@@ -132,3 +132,14 @@ In `train.py`, replace plain `CrossEntropyLoss()` with label smoothing (α=0.1) 
 - commit: c7f34db8
 
 Increase weight_decay in train.py from 1e-4 to 5e-4 for the SGD optimizer. The current value was inherited from an old AdamW config and is effectively inactive at this learning rate; standard ResNet practice on small images uses 5e-4, which should add orthogonal parameter-space regularization to complement Mixup and push accuracy toward 95%.
+
+## Experiment 26 — KEPT ✅ (candidate=0.9437, best=0.9437)
+- changed: model.py
+- commit: 0aa0773c
+
+Add a second PreActBlock (128→128, stride=1) at the 14×14/128ch stage (layer2) in model.py, mirroring Exp 23's successful addition at the 28×28 stage. The hypothesis is that Fashion-MNIST benefits from extra capacity at high spatial resolution where clothing details are visible, and that the 14×14 stage is the next best candidate (avoiding Exp 16's failure adding depth at the too-coarse 7×7 stage). Expected gain: +0.3–0.5%, pushing accuracy from 0.943 toward 0.946–0.948.
+
+## Experiment 27 — reverted ❌ (candidate=0.9436, best=0.9437)
+- changed: train.py
+
+Adds gradient clipping (max norm of 5.0) to train.py, one line before the optimizer step, to stabilize OneCycleLR's high-LR warmup phase. The hypothesis is that clipping prevents outlier batches from derailing the optimizer, letting the cosine annealing phase settle into a flatter minimum and pushing accuracy from 0.9437 toward 0.946–0.948.
