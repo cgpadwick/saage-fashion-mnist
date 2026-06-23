@@ -109,3 +109,9 @@ Replace input-level Mixup with Manifold Mixup in `train.py` — blend 256-channe
 - commit: c514819d
 
 In `train.py`, add a 5-epoch linear warmup (0→0.01 LR) before the existing cosine annealing schedule, using a LambdaLR wrapper. The hypothesis is that the abrupt full-LR start destabilizes early training and has kept accuracy stuck at 93.9% — warmup is a standard ResNet practice that lets the model settle into a good basin before high-LR updates, with zero extra training budget.
+
+## Experiment 22 — KEPT ✅ (candidate=0.9400, best=0.9400)
+- changed: train.py
+- commit: 52b9db8a
+
+Replaced the 5-epoch warmup→cosine LR scheduler in `train.py` with OneCycleLR (max_lr=0.02, pct_start=0.3, div_factor=25, final_div_factor=100). OneCycleLR additionally schedules momentum inversely with LR (0.90→0.80 during warmup/rise, 0.80→0.95 during annealing), which is hypothesized to help escape poor local minima and converge to flatter minima, pushing accuracy from 0.9397 toward 0.944–0.948 on the same 15-epoch budget.

@@ -36,7 +36,8 @@ class FashionMNISTClassifier(nn.Module):
 
     Architecture:
       - Initial projection: Conv1(1→64) + BN + ReLU  (28×28)
-      - Block 1: PreActBlock 64→64,  stride=1         (28×28)
+      - Block 1a: PreActBlock 64→64,  stride=1        (28×28)
+      - Block 1b: PreActBlock 64→64,  stride=1        (28×28)
       - Block 2: PreActBlock 64→128, stride=2         (14×14)
       - Block 3: PreActBlock 128→256, stride=2        (7×7)
       - MaxPool(2)                                     (3×3)
@@ -50,7 +51,8 @@ class FashionMNISTClassifier(nn.Module):
         self.bn1 = nn.BatchNorm2d(64)
 
         # Residual blocks with downsampling via strided convolutions
-        self.layer1 = PreActBlock(64, 64, stride=1)   # 28×28
+        self.layer1a = PreActBlock(64, 64, stride=1)  # 28×28 — first block
+        self.layer1b = PreActBlock(64, 64, stride=1)  # 28×28 — second block
         self.layer2 = PreActBlock(64, 128, stride=2)  # 28→14
         self.layer3 = PreActBlock(128, 256, stride=2)  # 14→7
 
@@ -65,7 +67,8 @@ class FashionMNISTClassifier(nn.Module):
     def forward(self, x):
         # x: (B, 1, 28, 28)
         x = F.relu(self.bn1(self.conv1(x)))  # (B, 64, 28, 28)
-        x = self.layer1(x)                    # (B, 64, 28, 28)
+        x = self.layer1a(x)                   # (B, 64, 28, 28)
+        x = self.layer1b(x)                   # (B, 64, 28, 28)
         x = self.layer2(x)                    # (B, 128, 14, 14)
         x = self.layer3(x)                    # (B, 256, 7, 7)
         x = self.maxpool(x)                   # (B, 256, 3, 3)
