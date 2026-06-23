@@ -1,0 +1,12 @@
+.venv/
+data/
+__pycache__/
+*.pyc
+logs/
+checkpoints/
+*.pt
+*.pth
+proposals/
+experiments.jsonl
+report.html
+report_assets/
