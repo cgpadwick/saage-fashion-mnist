@@ -3,38 +3,74 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-class FashionMNISTClassifier(nn.Module):
-    """CNN classifier for Fashion-MNIST (1x28x28 grayscale, 10 classes).
+class PreActBlock(nn.Module):
+    """Pre-activation Basic Residual Block (BN->ReLU->Conv->BN->ReLU->Conv)."""
 
-    Wider convolutional layers (64->128->256) with simplified single-hidden-layer FC head.
+    def __init__(self, in_planes, planes, stride=1):
+        super().__init__()
+        self.bn1 = nn.BatchNorm2d(in_planes)
+        self.conv1 = nn.Conv2d(in_planes, planes, kernel_size=3,
+                               stride=stride, padding=1, bias=False)
+        self.bn2 = nn.BatchNorm2d(planes)
+        self.conv2 = nn.Conv2d(planes, planes, kernel_size=3,
+                               stride=1, padding=1, bias=False)
+
+        self.shortcut = nn.Sequential()
+        if stride != 1 or in_planes != planes:
+            self.shortcut = nn.Sequential(
+                nn.Conv2d(in_planes, planes, kernel_size=1,
+                          stride=stride, bias=False)
+            )
+
+    def forward(self, x):
+        out = F.relu(self.bn1(x))
+        shortcut = self.shortcut(out) if len(self.shortcut) > 0 else x
+        out = self.conv1(out)
+        out = self.conv2(F.relu(self.bn2(out)))
+        out += shortcut
+        return out
+
+
+class FashionMNISTClassifier(nn.Module):
+    """CNN classifier for Fashion-MNIST with pre-activation residual blocks.
+
+    Architecture:
+      - Initial projection: Conv1(1→64) + BN + ReLU  (28×28)
+      - Block 1: PreActBlock 64→64,  stride=1         (28×28)
+      - Block 2: PreActBlock 64→128, stride=2         (14×14)
+      - Block 3: PreActBlock 128→256, stride=2        (7×7)
+      - MaxPool(2)                                     (3×3)
+      - FC(256×3×3 → 256) → ReLU → Dropout(0.5) → FC(256 → 10)
     """
 
     def __init__(self):
         super().__init__()
-        # Block 1: 1 -> 64, 28x28 -> 14x14
-        self.conv1 = nn.Conv2d(1, 64, kernel_size=3, padding=1)
+        # Initial projection: 1 → 64, 28×28 (no spatial downsampling)
+        self.conv1 = nn.Conv2d(1, 64, kernel_size=3, stride=1, padding=1, bias=False)
         self.bn1 = nn.BatchNorm2d(64)
-        # Block 2: 64 -> 128, 14x14 -> 7x7
-        self.conv2 = nn.Conv2d(64, 128, kernel_size=3, padding=1)
-        self.bn2 = nn.BatchNorm2d(128)
-        # Block 3: 128 -> 256, 7x7 -> 3x3
-        self.conv3 = nn.Conv2d(128, 256, kernel_size=3, padding=1)
-        self.bn3 = nn.BatchNorm2d(256)
-        # After conv3 -> pool(2): 7 -> 3. So 256*3*3 = 2304 features
+
+        # Residual blocks with downsampling via strided convolutions
+        self.layer1 = PreActBlock(64, 64, stride=1)   # 28×28
+        self.layer2 = PreActBlock(64, 128, stride=2)  # 28→14
+        self.layer3 = PreActBlock(128, 256, stride=2)  # 14→7
+
+        # Final max-pool to match FC head dimensions (7→3)
+        self.maxpool = nn.MaxPool2d(2)
+
+        # FC head (same dimensions as original)
         self.fc1 = nn.Linear(256 * 3 * 3, 256)
         self.dropout = nn.Dropout(0.5)
         self.fc2 = nn.Linear(256, 10)
 
     def forward(self, x):
         # x: (B, 1, 28, 28)
-        x = F.relu(self.bn1(self.conv1(x)))
-        x = F.max_pool2d(x, 2)  # 28 -> 14
-        x = F.relu(self.bn2(self.conv2(x)))
-        x = F.max_pool2d(x, 2)  # 14 -> 7
-        x = F.relu(self.bn3(self.conv3(x)))
-        x = F.max_pool2d(x, 2)  # 7 -> 3
-        x = x.view(x.size(0), -1)
-        x = F.relu(self.fc1(x))
+        x = F.relu(self.bn1(self.conv1(x)))  # (B, 64, 28, 28)
+        x = self.layer1(x)                    # (B, 64, 28, 28)
+        x = self.layer2(x)                    # (B, 128, 14, 14)
+        x = self.layer3(x)                    # (B, 256, 7, 7)
+        x = self.maxpool(x)                   # (B, 256, 3, 3)
+        x = x.view(x.size(0), -1)             # (B, 2304)
+        x = F.relu(self.fc1(x))               # (B, 256)
         x = self.dropout(x)
-        x = self.fc2(x)
+        x = self.fc2(x)                       # (B, 10)
         return x

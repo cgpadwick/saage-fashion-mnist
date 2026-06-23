@@ -41,3 +41,14 @@ Widen convolutional channels in model.py from 32→64→128 to 64→128→256 an
 - changed: train.py
 
 Adds Cutout augmentation (8×8 mask, p=0.5) to the training transform in train.py, masking random square patches with the normalized mean value. This occludes local regions without distorting global geometry, targeting the ~6% overfitting gap (99.4% train vs 93.5% val) where previous geometric augmentations failed on Fashion-MNIST.
+
+## Experiment 9 — KEPT ✅ (candidate=0.9357, best=0.9357)
+- changed: train.py
+- commit: 15103b63
+
+Add Mixup data augmentation (α=0.2) to train.py, blending pairs of images and their labels via convex combinations before loss computation. Prior augmentations (rotation, crop, cutout) failed because they destroyed spatial info on 28×28 Fashion-MNIST; Mixup preserves all pixels and forces smooth linear decision boundaries to close the persistent overfitting gap (train 99.4% → val 93.5%).
+
+## Experiment 10 — reverted ❌ (candidate=0.9331, best=0.9357)
+- changed: train.py
+
+Replace Mixup with CutMix data augmentation in train.py. CutMix swaps rectangular patches between images instead of globally blending them, preserving fine-grained clothing details (collars, sleeves, sole contours) on Fashion-MNIST that Mixup's blurring destroys. The hypothesis is this spatial structure preservation yields better accuracy than Mixup's marginal gain.
