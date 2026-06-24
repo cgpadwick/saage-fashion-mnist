@@ -1,12 +1,6 @@
+# excluded from the published artifact repo
 .venv/
-data/
+data/            # Fashion-MNIST — re-fetch with `python download_data.py`
 __pycache__/
 *.pyc
-logs/
-checkpoints/
-*.pt
-*.pth
-proposals/
-experiments.jsonl
-report.html
 report_assets/

@@ -143,3 +143,19 @@ Add a second PreActBlock (128→128, stride=1) at the 14×14/128ch stage (layer2
 - changed: train.py
 
 Adds gradient clipping (max norm of 5.0) to train.py, one line before the optimizer step, to stabilize OneCycleLR's high-LR warmup phase. The hypothesis is that clipping prevents outlier batches from derailing the optimizer, letting the cosine annealing phase settle into a flatter minimum and pushing accuracy from 0.9437 toward 0.946–0.948.
+
+## Experiment 28 — KEPT ✅ (candidate=0.9449, best=0.9449)
+- changed: model.py
+- commit: bf115907
+
+Proposal 28 adds DropBlock (block_size=3, drop_prob=0.15) after layer3 in model.py to drop contiguous spatial regions from the 256×7×7 feature maps, testing whether structured spatial dropout on conv features — orthogonal to prior input, parameter, and FC-level regularizers — closes the remaining ~0.6% gap to 95% on Fashion-MNIST.
+
+## Experiment 29 — reverted ❌ (candidate=0.8442, best=0.9449)
+- changed: model.py
+
+Add test-time augmentation (horizontal flip) to model.py's forward method in eval mode, averaging original and flipped predictions. Aims to push validation accuracy from 0.9449 to ≥0.947 by smoothing flip-sensitive classification errors, exploiting Fashion-MNIST's natural symmetry as a free inference-time ensemble.
+
+## Experiment 30 — reverted ❌ (candidate=0.9442, best=0.9449)
+- changed: model.py
+
+Proposal 30 adds a third PreActBlock (64→64, stride=1) at the 28×28/64-ch stage in model.py, between layer1b and layer2a, to give the model more compositional depth at full resolution where pixel-level clothing details (collars, seams, sole shapes) matter most. This continues the successful trajectory of Exp 23 and Exp 26, which both improved accuracy by adding depth at high-resolution stages, unlike the failed Exp 16 that added depth at the too-coarse 7×7 stage.
